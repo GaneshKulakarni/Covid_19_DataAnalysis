@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Upload Dataset — COVID-19 Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    /* ── Upload page extras ─────────────────── */
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 20px; border: 1px solid var(--border2);
+      border-radius: 99px; color: var(--muted); font-family: var(--font-mono);
+      font-size: 0.75rem; text-decoration: none; transition: all 0.2s;
+      margin: 20px 32px 0; letter-spacing: 0.05em;
+    }
+    .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .upload-hero {
+      max-width: 900px; margin: 0 auto; padding: 60px 32px 40px;
+      text-align: center;
+    }
+    .upload-hero .section-tag { margin-bottom: 16px; }
+    .upload-hero .hero-title  { margin-bottom: 12px; }
+    .upload-hero .section-desc { margin: 0 auto; text-align: center; }
+
+    /* DROP ZONE */
+    .drop-zone {
+      max-width: 700px; margin: 40px auto 0;
+      border: 2px dashed var(--border2);
+      border-radius: 20px; padding: 60px 32px;
+      text-align: center; cursor: pointer;
+      transition: all 0.3s; position: relative;
+      background: var(--surface);
+    }
+    .drop-zone.drag-over {
+      border-color: var(--indigo); background: rgba(99,102,241,0.06);
+      transform: scale(1.01);
+    }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%;
+    }
+    .dz-icon { font-size: 3.5rem; margin-bottom: 16px; display: block;
+               animation: float 3s ease-in-out infinite; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+    .dz-title {
+      font-family: var(--font-head); font-size: 1.4rem; font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .dz-sub { color: var(--muted); font-size: 0.8rem; margin-bottom: 20px; }
+    .dz-btn {
+      display: inline-block; padding: 10px 28px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff; border-radius: 8px; font-family: var(--font-mono);
+      font-size: 0.8rem; font-weight: 700; cursor: pointer; border: none;
+      pointer-events: none;
+    }
+    .dz-formats { margin-top: 16px; font-size: 0.68rem; color: var(--muted);
+                  letter-spacing: 0.08em; }
+
+    /* SAMPLE DATASETS */
+    .sample-section { max-width: 900px; margin: 48px auto 0; padding: 0 32px; }
+    .sample-title {
+      font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 16px;
+    }
+    .sample-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    @media(max-width:700px){ .sample-grid{grid-template-columns:1fr;} }
+    .sample-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; transition: all 0.2s; cursor: pointer;
+    }
+    .sample-card:hover { border-color: var(--indigo); transform: translateY(-2px); }
+    .sample-card-icon { font-size: 1.4rem; margin-bottom: 8px; }
+    .sample-card-name { font-family: var(--font-head); font-weight: 700; font-size: 0.85rem; }
+    .sample-card-desc { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+    .sample-card-tag {
+      display: inline-block; margin-top: 8px; padding: 2px 8px;
+      font-size: 0.62rem; background: var(--border2); color: var(--muted);
+      border-radius: 4px; letter-spacing: 0.06em;
+    }
+
+    /* PROGRESS */
+    .progress-wrap {
+      max-width: 700px; margin: 24px auto 0; display: none;
+    }
+    .progress-bar-outer {
+      height: 6px; background: var(--border); border-radius: 99px; overflow: hidden;
+    }
+    .progress-bar-inner {
+      height: 100%; width: 0%; border-radius: 99px;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      transition: width 0.3s;
+    }
+    .progress-label { font-size: 0.72rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    /* RESULTS */
+    #results { max-width: 1300px; margin: 60px auto; padding: 0 32px; display: none; }
+
+    .results-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 32px; flex-wrap: wrap; gap: 12px;
+    }
+    .results-title { font-family: var(--font-head); font-size: 2rem; font-weight: 800; }
+    .file-badge {
+      padding: 6px 16px; border: 1px solid var(--indigo);
+      border-radius: 99px; font-size: 0.72rem; color: var(--indigo);
+    }
+
+    /* Quick KPIs */
+    .kpi-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; margin-bottom: 24px; }
+    @media(max-width:900px){ .kpi-row{grid-template-columns:repeat(2,1fr);} }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+    }
+    .kpi-card .stat-icon { font-size: 1.3rem; margin-bottom: 6px; }
+    .kpi-card .stat-number { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; }
+    .kpi-card .stat-label  { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+    /* Dataset info card */
+    .info-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 24px; }
+    @media(max-width:800px){ .info-grid{grid-template-columns:repeat(2,1fr);} }
+    .info-item {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    .info-item-label { font-size: 0.62rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+    .info-item-val   { font-family: var(--font-head); font-size: 1.1rem; font-weight: 700; }
+
+    /* Column detection */
+    .col-detect {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 24px;
+    }
+    .col-detect-title { font-family: var(--font-head); font-weight: 700; margin-bottom: 12px; font-size: 0.9rem; }
+    .col-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .col-tag {
+      padding: 4px 12px; border-radius: 6px; font-size: 0.7rem;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .col-tag.found    { background: rgba(16,185,129,0.12); border: 1px solid #10b981; color: #10b981; }
+    .col-tag.missing  { background: rgba(239,68,68,0.10);  border: 1px solid #ef4444; color: #ef4444; }
+
+    /* Sample table */
+    .sample-table-wrap {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 24px; overflow-x: auto;
+    }
+    .sample-table-title { font-family: var(--font-head); font-weight: 700; margin-bottom: 14px; font-size: 0.9rem; }
+
+    /* Missing data */
+    .missing-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.72rem; }
+    .missing-col-name { width: 140px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .missing-track { flex: 1; height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .missing-fill  { height: 100%; border-radius: 99px; background: var(--red); }
+    .missing-pct   { width: 40px; text-align: right; color: var(--muted); }
+
+    /* Error banner */
+    .error-banner {
+      max-width: 700px; margin: 24px auto; padding: 20px 24px;
+      background: rgba(239,68,68,0.1); border: 1px solid var(--red);
+      border-radius: 12px; color: var(--red); font-size: 0.85rem; display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-icon">☣</span>
+      <div>
+        <h1 class="brand-title">COVID-19<br><em>Analytics</em></h1>
+        <p class="brand-sub">Dataset Upload &amp; Analysis</p>
+      </div>
+    </div>
+    <nav class="nav-pills">
+      <a href="/" class="pill">← Dashboard</a>
+      <span class="pill active">⬆ Upload Dataset</span>
+    </nav>
+  </div>
+  <div class="header-ticker">
+    <span class="ticker-label">UPLOAD MODE</span>
+    <span>Upload any COVID-19 CSV dataset — auto-detection & instant analysis</span>
+  </div>
+</header>
+
+<!-- ── UPLOAD HERO ──────────────────────────── -->
+<div class="upload-hero">
+  <span class="section-tag">Dataset Analyzer</span>
+  <h2 class="hero-title" style="font-family:'Syne',sans-serif;font-size:2.5rem;font-weight:800;letter-spacing:-0.03em;">
+    Upload Your Own<br>COVID-19 Dataset
+  </h2>
+  <p class="section-desc">
+    Supports Kaggle, Johns Hopkins, Our World in Data, WHO, and any custom CSV.
+    Columns are auto-detected — no configuration needed.
+  </p>
+</div>
+
+<!-- ── DROP ZONE ────────────────────────────── -->
+<div class="drop-zone" id="dropZone">
+  <input type="file" id="fileInput" accept=".csv" />
+  <span class="dz-icon">📂</span>
+  <div class="dz-title">Drop your CSV file here</div>
+  <div class="dz-sub">or click to browse your computer</div>
+  <div class="dz-btn">Browse Files</div>
+  <div class="dz-formats">Supported: .CSV &nbsp;|&nbsp; Max size: 50MB</div>
+</div>
+
+<!-- ── PROGRESS ─────────────────────────────── -->
+<div class="progress-wrap" id="progressWrap">
+  <div class="progress-bar-outer"><div class="progress-bar-inner" id="progressBar"></div></div>
+  <div class="progress-label" id="progressLabel">Uploading…</div>
+</div>
+
+<!-- ── ERROR ────────────────────────────────── -->
+<div class="error-banner" id="errorBanner"></div>
+
+<!-- ── SAMPLE DATASETS HINT ─────────────────── -->
+<div class="sample-section" id="sampleSection">
+  <div class="sample-title">🔍 Compatible Dataset Sources</div>
+  <div class="sample-grid">
+    <div class="sample-card">
+      <div class="sample-card-icon">📊</div>
+      <div class="sample-card-name">Our World in Data</div>
+      <div class="sample-card-desc">owid-covid-data.csv — comprehensive global dataset</div>
+      <span class="sample-card-tag">ourworldindata.org</span>
+    </div>
+    <div class="sample-card">
+      <div class="sample-card-icon">🏥</div>
+      <div class="sample-card-name">Johns Hopkins CSSE</div>
+      <div class="sample-card-desc">time_series_covid19_confirmed_global.csv</div>
+      <span class="sample-card-tag">github.com/CSSEGISandData</span>
+    </div>
+    <div class="sample-card">
+      <div class="sample-card-icon">🌐</div>
+      <div class="sample-card-name">Kaggle COVID-19</div>
+      <div class="sample-card-desc">covid_19_clean_complete.csv or country_wise_latest.csv</div>
+      <span class="sample-card-tag">kaggle.com/datasets</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RESULTS ════════════════════════════════ -->
+<div id="results">
+  <div class="results-header">
+    <div class="results-title">📊 Analysis Results</div>
+    <span class="file-badge" id="fileBadge">filename.csv</span>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- Dataset Info -->
+  <div class="info-grid" id="infoGrid"></div>
+
+  <!-- Column Detection -->
+  <div class="col-detect">
+    <div class="col-detect-title">🔍 Auto-Detected Columns</div>
+    <div class="col-tags" id="colTags"></div>
+  </div>
+
+  <!-- Charts row 1 -->
+  <div class="two-col" style="margin-bottom:20px">
+    <div class="chart-card" id="topCasesWrap">
+      <div class="chart-title">Top Countries by Cases</div>
+      <canvas id="uploadTopCases"></canvas>
+    </div>
+    <div class="chart-card" id="topDeathsWrap">
+      <div class="chart-title">Top Countries by Deaths</div>
+      <canvas id="uploadTopDeaths"></canvas>
+    </div>
+  </div>
+
+  <!-- Time series -->
+  <div class="chart-card wide" id="tsWrap" style="margin-bottom:20px;display:none">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div class="chart-title" style="margin:0;border:none;padding:0">Time-Series Trend</div>
+      <div class="btn-group" id="tsMetricGroup"></div>
+    </div>
+    <canvas id="uploadTimeSeries" style="max-height:320px"></canvas>
+  </div>
+
+  <!-- Charts row 2 -->
+  <div class="two-col" style="margin-bottom:20px">
+    <div class="chart-card" id="outcomesWrap" style="display:none">
+      <div class="chart-title">Case Outcomes</div>
+      <canvas id="uploadOutcomes"></canvas>
+    </div>
+    <div class="chart-card" id="distWrap" style="display:none">
+      <div class="chart-title">Daily Cases Distribution</div>
+      <canvas id="uploadDist"></canvas>
+    </div>
+  </div>
+
+  <!-- Missing data -->
+  <div class="chart-card wide" style="margin-bottom:20px">
+    <div class="chart-title">Missing Data Analysis</div>
+    <div id="missingBars"></div>
+  </div>
+
+  <!-- Sample table -->
+  <div class="sample-table-wrap">
+    <div class="sample-table-title">📋 Dataset Preview (First 5 Rows)</div>
+    <div class="table-scroll">
+      <table id="sampleTable">
+        <thead id="sampleHead"></thead>
+        <tbody id="sampleBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /#results -->
+
+<footer class="site-footer" style="margin-top:60px">
+  <div class="footer-inner">
+    <div class="footer-brand">☣ COVID-19 Analytics</div>
+    <p>Built with <strong>Flask · Pandas · NumPy · Chart.js</strong></p>
+    <p class="footer-note">Upload your own CSV to get instant analysis. Data stays on your local server.</p>
+  </div>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════
+   Upload page JS
+══════════════════════════════════════════ */
+const T = {
+  bg:'#080c12', surface:'#0f1623', border:'#1e2d45', text:'#e2eaf5', muted:'#5a7299',
+  amber:'#f59e0b', sky:'#0ea5e9', red:'#ef4444', green:'#10b981',
+  purple:'#8b5cf6', indigo:'#6366f1', teal:'#14b8a6', pink:'#ec4899',
+};
+Chart.defaults.color = T.muted;
+Chart.defaults.borderColor = T.border;
+Chart.defaults.font.family = "'Space Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const $ = id => document.getElementById(id);
+const fmt = n => n >= 1e9 ? (n/1e9).toFixed(2)+'B' :
+                 n >= 1e6 ? (n/1e6).toFixed(2)+'M' :
+                 n >= 1e3 ? (n/1e3).toFixed(1)+'K' : String(n||0);
+
+let uploadCharts = {};
+function destroyAll() {
+  Object.values(uploadCharts).forEach(c => c && c.destroy());
+  uploadCharts = {};
+}
+
+// ── Drag & Drop ──────────────────────────────
+const zone = $('dropZone');
+zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f);
+});
+$('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+// ── Upload ───────────────────────────────────
+async function processFile(file) {
+  if (!file.name.endsWith('.csv')) {
+    showError('Please upload a .CSV file.');
+    return;
+  }
+  hideError();
+  destroyAll();
+  $('results').style.display    = 'none';
+  $('sampleSection').style.display = 'none';
+
+  // Animate progress
+  const pw = $('progressWrap');
+  const pb = $('progressBar');
+  const pl = $('progressLabel');
+  pw.style.display = 'block';
+  let pct = 0;
+  const ticker = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 12, 88);
+    pb.style.width = pct + '%';
+  }, 120);
+  pl.textContent = `Uploading ${file.name}…`;
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const res  = await fetch('/api/upload', { method:'POST', body: fd });
+    const data = await res.json();
+    clearInterval(ticker);
+    pb.style.width = '100%';
+    pl.textContent = 'Analysis complete!';
+    setTimeout(() => { pw.style.display = 'none'; pb.style.width = '0%'; }, 800);
+
+    if (data.error) { showError(data.error); return; }
+    renderResults(data, file.name);
+  } catch(e) {
+    clearInterval(ticker);
+    pw.style.display = 'none';
+    showError('Upload failed: ' + e.message);
+  }
+}
+
+function showError(msg) {
+  const b = $('errorBanner');
+  b.textContent = '⚠ ' + msg;
+  b.style.display = 'block';
+}
+function hideError() { $('errorBanner').style.display = 'none'; }
+
+// ── Render Results ───────────────────────────
+function renderResults(data, filename) {
+  $('fileBadge').textContent = filename;
+  $('results').style.display = 'block';
+  $('results').scrollIntoView({ behavior:'smooth' });
+
+  renderKPIs(data.quick || {});
+  renderInfoGrid(data.info);
+  renderColTags(data.info.col_map);
+  renderCharts(data.charts, data.info);
+  renderMissing(data.info.missing, data.info.rows);
+  renderSampleTable(data.info.sample, data.info.columns);
+}
+
+// KPI cards
+function renderKPIs(q) {
+  const items = [
+    { icon:'🦠', key:'total_cases',     label:'Total Cases',     color:T.amber },
+    { icon:'💔', key:'total_deaths',    label:'Deaths',          color:T.red   },
+    { icon:'💚', key:'total_recovered', label:'Recovered',       color:T.green },
+    { icon:'💉', key:'total_vaccinated',label:'Vaccinated',      color:T.indigo},
+    { icon:'⚠',  key:'cfr',            label:'Case Fatality %', color:T.purple, pct:true },
+  ];
+  $('kpiRow').innerHTML = items.map(it => `
+    <div class="kpi-card" style="border-top:2px solid ${it.color}">
+      <div class="stat-icon">${it.icon}</div>
+      <div class="stat-number" style="color:${it.color}">
+        ${q[it.key] !== undefined ? (it.pct ? q[it.key]+'%' : fmt(q[it.key])) : 'N/A'}
+      </div>
+      <div class="stat-label">${it.label}</div>
+    </div>
+  `).join('');
+}
+
+// Info grid
+function renderInfoGrid(info) {
+  const detected = Object.keys(info.col_map).length;
+  $('infoGrid').innerHTML = `
+    <div class="info-item"><div class="info-item-label">Total Rows</div><div class="info-item-val">${fmt(info.rows)}</div></div>
+    <div class="info-item"><div class="info-item-label">Total Columns</div><div class="info-item-val">${info.columns.length}</div></div>
+    <div class="info-item"><div class="info-item-label">Columns Detected</div><div class="info-item-val" style="color:var(--green)">${detected}</div></div>
+    <div class="info-item"><div class="info-item-label">Undetected</div><div class="info-item-val" style="color:var(--muted)">${info.columns.length - detected}</div></div>
+  `;
+}
+
+// Column tags
+function renderColTags(colMap) {
+  const ALL_KEYS = ['date','country','total_cases','new_cases','total_deaths','new_deaths',
+                    'total_recovered','active_cases','vaccinated','population'];
+  $('colTags').innerHTML = ALL_KEYS.map(k => {
+    const found = colMap[k];
+    return `<span class="col-tag ${found?'found':'missing'}">
+      ${found?'✓':'✗'} <strong>${k.replace(/_/g,' ')}</strong>${found?' → '+found:''}
+    </span>`;
+  }).join('');
+}
+
+// Charts
+function renderCharts(charts, info) {
+  const COLORS = [T.sky, T.amber, T.green, T.purple, T.red, T.teal, T.pink, T.indigo, '#f97316','#84cc16'];
+
+  // Top cases bar
+  if (charts.top_countries) {
+    const d = charts.top_countries;
+    uploadCharts.topCases = new Chart($('uploadTopCases'), {
+      type: 'bar',
+      data: {
+        labels: d.labels,
+        datasets: [{ label: d.label, data: d.values,
+          backgroundColor: COLORS.map(c=>c+'bb'), borderColor: COLORS, borderWidth:1, borderRadius:5 }]
+      },
+      options: barOpts('horizontal', v => fmt(v))
+    });
+  } else { $('topCasesWrap').style.display = 'none'; }
+
+  if (charts.top_deaths) {
+    const d = charts.top_deaths;
+    uploadCharts.topDeaths = new Chart($('uploadTopDeaths'), {
+      type: 'bar',
+      data: {
+        labels: d.labels,
+        datasets: [{ label: d.label, data: d.values,
+          backgroundColor: COLORS.map(c=>c+'bb'), borderColor: COLORS, borderWidth:1, borderRadius:5 }]
+      },
+      options: barOpts('horizontal', v => fmt(v))
+    });
+  } else { $('topDeathsWrap').style.display = 'none'; }
+
+  // Time series with metric toggle
+  if (charts.timeseries && Object.keys(charts.timeseries).length > 0) {
+    $('tsWrap').style.display = 'block';
+    const metrics = Object.keys(charts.timeseries);
+    const grp = $('tsMetricGroup');
+    grp.innerHTML = metrics.map((m,i) =>
+      `<button class="btn-toggle ${i===0?'active':''}" onclick="switchTsMetric(this,'${m}')">${m.replace(/_/g,' ')}</button>`
+    ).join('');
+    drawTsChart(charts.timeseries, metrics[0]);
+    window._tsData = charts.timeseries;
+  }
+
+  // Outcomes pie
+  if (charts.outcomes) {
+    $('outcomesWrap').style.display = 'block';
+    uploadCharts.outcomes = new Chart($('uploadOutcomes'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Recovered','Deaths','Active'],
+        datasets: [{ data: [charts.outcomes.recovered, charts.outcomes.deaths, charts.outcomes.active],
+          backgroundColor: [T.green+'cc', T.red+'cc', T.amber+'cc'],
+          borderColor: T.surface, borderWidth: 3, hoverOffset: 8 }]
+      },
+      options: { cutout:'62%', plugins:{ legend:{position:'bottom'}, tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmt(ctx.parsed)}`}} } }
+    });
+  }
+
+  // Distribution
+  if (charts.distribution) {
+    $('distWrap').style.display = 'block';
+    uploadCharts.dist = new Chart($('uploadDist'), {
+      type: 'bar',
+      data: {
+        labels: charts.distribution.bins.map(b => fmt(b)),
+        datasets: [{ label: 'Frequency', data: charts.distribution.counts,
+          backgroundColor: T.indigo+'88', borderColor: T.indigo, borderWidth:1, borderRadius:3 }]
+      },
+      options: barOpts('vertical', v => fmt(v))
+    });
+  }
+}
+
+function drawTsChart(tsData, metric) {
+  if (uploadCharts.ts) { uploadCharts.ts.destroy(); delete uploadCharts.ts; }
+  const d = tsData[metric];
+  if (!d) return;
+  uploadCharts.ts = new Chart($('uploadTimeSeries'), {
+    type: 'line',
+    data: {
+      labels: d.dates,
+      datasets: [{
+        label: metric.replace(/_/g,' '),
+        data: d.values,
+        borderColor: T.indigo, borderWidth: 2,
+        backgroundColor: T.indigo + '22', fill: true,
+        tension: 0.4, pointRadius: 0, pointHoverRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode:'index', intersect:false },
+      plugins: { legend:{display:false}, tooltip:{backgroundColor:'#0f1623', borderColor:T.border, borderWidth:1} },
+      scales: {
+        x: { grid:{color:T.border+'44'}, ticks:{maxTicksLimit:12, maxRotation:0} },
+        y: { grid:{color:T.border+'44'}, ticks:{callback:v=>fmt(v)} }
+      }
+    }
+  });
+}
+
+window.switchTsMetric = function(btn, metric) {
+  document.querySelectorAll('#tsMetricGroup .btn-toggle').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  drawTsChart(window._tsData, metric);
+};
+
+function barOpts(dir, tickFmt) {
+  const isH = dir === 'horizontal';
+  return {
+    indexAxis: isH ? 'y' : 'x',
+    responsive: true,
+    plugins: { legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${fmt(isH?ctx.parsed.x:ctx.parsed.y)}`}} },
+    scales: {
+      x: { grid:{color: isH ? T.border+'55':'transparent'}, ticks:{callback: isH ? tickFmt : undefined} },
+      y: { grid:{color: isH ? 'transparent':T.border+'55'}, ticks:{callback: isH ? undefined : tickFmt} }
+    }
+  };
+}
+
+// Missing data bars
+function renderMissing(missing, rows) {
+  const cols = Object.entries(missing).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  if (cols.length === 0) {
+    $('missingBars').innerHTML = '<p style="color:var(--green);font-size:0.8rem">✅ No missing data found in any column!</p>';
+    return;
+  }
+  $('missingBars').innerHTML = cols.map(([col, cnt]) => {
+    const pct = Math.round(cnt/rows*100);
+    return `<div class="missing-bar">
+      <div class="missing-col-name" title="${col}">${col}</div>
+      <div class="missing-track"><div class="missing-fill" style="width:${pct}%"></div></div>
+      <div class="missing-pct">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+// Sample table
+function renderSampleTable(rows, cols) {
+  $('sampleHead').innerHTML = '<tr>' + cols.map(c=>`<th>${c}</th>`).join('') + '</tr>';
+  $('sampleBody').innerHTML = rows.map(r =>
+    '<tr>' + cols.map(c => `<td>${r[c] ?? ''}</td>`).join('') + '</tr>'
+  ).join('');
+}
+</script>
+</body>
+</html>

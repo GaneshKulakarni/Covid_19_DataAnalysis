@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COVID-19 Analytics Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<!-- ══ HEADER ════════════════════════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-icon">☣</span>
+      <div>
+        <h1 class="brand-title">COVID-19<br><em>Analytics</em></h1>
+        <p class="brand-sub">Data Science &amp; Visualization Dashboard</p>
+      </div>
+    </div>
+    <nav class="nav-pills">
+      <button class="pill active" onclick="scrollTo('#overview')">Overview</button>
+      <button class="pill" onclick="scrollTo('#trends')">Trends</button>
+      <button class="pill" onclick="scrollTo('#comparison')">Compare</button>
+      <button class="pill" onclick="scrollTo('#analysis')">Analysis</button>
+      <a href="/upload" class="pill upload-pill">⬆ Upload Dataset</a>
+    </nav>
+  </div>
+  <div class="header-ticker">
+    <span class="ticker-label">LIVE ANALYSIS</span>
+    <span id="ticker-text">Loading global statistics…</span>
+  </div>
+</header>
+
+<!-- ══ HERO STATS ════════════════════════════════ -->
+<section class="hero" id="overview">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">Global Cumulative Statistics</p>
+    <h2 class="hero-title">Worldwide<br>Impact Report</h2>
+  </div>
+  <div class="stat-grid">
+    <div class="stat-card" data-key="total_cases" data-color="#f59e0b">
+      <div class="stat-icon">🦠</div>
+      <div class="stat-number" id="s-cases">—</div>
+      <div class="stat-label">Total Cases</div>
+      <div class="stat-bar"><div class="stat-fill" style="width:100%;background:#f59e0b33"></div></div>
+    </div>
+    <div class="stat-card" data-key="total_deaths" data-color="#ef4444">
+      <div class="stat-icon">💔</div>
+      <div class="stat-number" id="s-deaths">—</div>
+      <div class="stat-label">Total Deaths</div>
+    </div>
+    <div class="stat-card" data-key="total_recovered" data-color="#10b981">
+      <div class="stat-icon">💚</div>
+      <div class="stat-number" id="s-recovered">—</div>
+      <div class="stat-label">Recovered</div>
+    </div>
+    <div class="stat-card" data-key="total_vaccinated" data-color="#6366f1">
+      <div class="stat-icon">💉</div>
+      <div class="stat-number" id="s-vaccinated">—</div>
+      <div class="stat-label">Vaccinated</div>
+    </div>
+    <div class="stat-card half" data-color="#0ea5e9">
+      <div class="stat-icon">🌍</div>
+      <div class="stat-number" id="s-countries">—</div>
+      <div class="stat-label">Countries Tracked</div>
+    </div>
+    <div class="stat-card half" data-color="#a855f7">
+      <div class="stat-icon">⚠</div>
+      <div class="stat-number" id="s-cfr">—%</div>
+      <div class="stat-label">Case Fatality Rate</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ TREND SECTION ═════════════════════════════ -->
+<section class="section" id="trends">
+  <div class="section-header">
+    <span class="section-tag">01 / Temporal Analysis</span>
+    <h2 class="section-title">Time-Series Trends</h2>
+    <p class="section-desc">Track the progression of cases, deaths, and vaccinations over time across multiple waves.</p>
+  </div>
+
+  <div class="controls-bar">
+    <label>Country / Region</label>
+    <select id="ts-country" onchange="loadTimeSeries()">
+      <option value="Global">🌍 Global</option>
+    </select>
+    <label>Metric</label>
+    <div class="btn-group" id="metric-group">
+      <button class="btn-toggle active" data-metric="new_cases"      onclick="switchMetric(this)">New Cases</button>
+      <button class="btn-toggle"        data-metric="total_cases"    onclick="switchMetric(this)">Cumulative</button>
+      <button class="btn-toggle"        data-metric="total_deaths"   onclick="switchMetric(this)">Deaths</button>
+      <button class="btn-toggle"        data-metric="total_recovered"onclick="switchMetric(this)">Recovered</button>
+      <button class="btn-toggle"        data-metric="vaccinated"     onclick="switchMetric(this)">Vaccinated</button>
+    </div>
+  </div>
+  <div class="chart-card wide">
+    <canvas id="timeSeriesChart"></canvas>
+  </div>
+
+  <!-- Weekly bar -->
+  <div class="chart-card wide">
+    <div class="chart-title">Weekly New Cases — 7-Day Aggregation</div>
+    <canvas id="weeklyChart"></canvas>
+  </div>
+</section>
+
+<!-- ══ COMPARISON SECTION ════════════════════════ -->
+<section class="section alt" id="comparison">
+  <div class="section-header">
+    <span class="section-tag">02 / Country Comparison</span>
+    <h2 class="section-title">Country Rankings</h2>
+    <p class="section-desc">Compare nations across key COVID-19 metrics to understand relative impact and response.</p>
+  </div>
+
+  <div class="controls-bar">
+    <label>Rank By</label>
+    <div class="btn-group">
+      <button class="btn-toggle active" data-field="total_cases"        onclick="switchTop(this)">Total Cases</button>
+      <button class="btn-toggle"        data-field="total_deaths"       onclick="switchTop(this)">Deaths</button>
+      <button class="btn-toggle"        data-field="cases_per_million"  onclick="switchTop(this)">Cases/Million</button>
+      <button class="btn-toggle"        data-field="recovery_rate"      onclick="switchTop(this)">Recovery Rate</button>
+      <button class="btn-toggle"        data-field="vax_pct"            onclick="switchTop(this)">Vax %</button>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title">Top 10 Countries — Horizontal Bar</div>
+      <canvas id="topBarChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Continental Breakdown — Donut</div>
+      <canvas id="continentDonut"></canvas>
+    </div>
+  </div>
+
+  <!-- Country Data Table -->
+  <div class="chart-card wide table-card">
+    <div class="chart-title">Country Statistics Table</div>
+    <div class="table-scroll">
+      <table id="countryTable">
+        <thead>
+          <tr>
+            <th>#</th><th>Country</th><th>Continent</th>
+            <th>Total Cases</th><th>Deaths</th><th>Recovered</th>
+            <th>Active</th><th>Cases/M</th><th>CFR%</th><th>Vax%</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ══ ANALYSIS SECTION ══════════════════════════ -->
+<section class="section" id="analysis">
+  <div class="section-header">
+    <span class="section-tag">03 / Statistical Analysis</span>
+    <h2 class="section-title">Deep Analytics</h2>
+    <p class="section-desc">Correlation studies, heatmaps, and vaccination impact analysis.</p>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title">Vaccination Rate vs Recovery Rate</div>
+      <canvas id="scatterChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Radar — Multi-Metric Country Profile</div>
+      <canvas id="radarChart"></canvas>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title">Monthly Case Heatmap — USA</div>
+      <div id="heatmapContainer"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Death Rate vs Cases per Million</div>
+      <canvas id="bubbleChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Pie 3-way -->
+  <div class="three-col">
+    <div class="chart-card">
+      <div class="chart-title">Case Outcomes — Global Split</div>
+      <canvas id="outcomePie"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Continental Case Share</div>
+      <canvas id="contPie"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Vaccination Progress</div>
+      <canvas id="vaxProgress"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ════════════════════════════════════ -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">☣ COVID-19 Analytics</div>
+    <p>Built with <strong>Flask · Pandas · NumPy · Chart.js</strong></p>
+    <p class="footer-note">Data is simulated for academic/educational purposes. Mini-project by Data Science Lab.</p>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+</body>
+</html>
